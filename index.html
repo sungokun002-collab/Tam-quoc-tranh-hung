@@ -626,11 +626,12 @@ body.pc #s-war .hero img{width:42px}
 <section class="scr" id="s-map">
 <div class="bar2"><h2>Bản đồ Tam Quốc</h2><span id="m-own"></span></div>
 <div class="ctl"><button class="ghost" id="m-menu">Về menu</button><button class="btn" id="m-save">Lưu game</button></div>
-<div class="tabs"><button class="ghost tab" id="tab-camp">Chiến dịch</button><button class="ghost tab" id="tab-boss">Ma tướng</button><button class="ghost tab" id="tab-than">Thần tướng</button><button class="ghost tab" id="tab-tree">🌳 Cây kỹ năng</button><button class="ghost tab" id="tab-thc" style="display:none">⚔️ Thiên Hạ Chiến</button><button class="ghost tab" id="tab-tower">🗼 Tháp Vô Tận</button></div>
+<div class="tabs"><button class="ghost tab" id="tab-camp">Chiến dịch</button><button class="ghost tab" id="tab-boss">Ma tướng</button><button class="ghost tab" id="tab-than">Thần tướng</button><button class="ghost tab" id="tab-tree">🌳 Cây kỹ năng</button><button class="ghost tab" id="tab-thc" style="display:none">⚔️ Thiên Hạ Chiến</button><button class="ghost tab" id="tab-tower">🗼 Tháp Vô Tận</button><button class="ghost tab" id="tab-lmtq" style="display:none">⚔️ Liên Minh</button></div>
 <p class="c" id="map-hint" style="opacity:.8">Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.</p>
+<p class="c" id="online" style="opacity:.9;display:none">🟢 <b id="online-n">–</b> người đang online</p>
 <div id="nodes"></div>
 <div id="map-tree" style="display:none"><div class="bar2"><h2 id="tree-h">🌳 Cây Kỹ Năng</h2><span id="tree-pts"></span></div><div id="tree-body"></div><div class="bar2" style="margin-top:8px"><button class="ghost" id="tree-reset">↺ Reset điểm</button></div></div>
-<div id="map-tower" style="display:none"><div id="tower-box"></div></div>
+<div id="map-tower" style="display:none"><div id="tower-box"></div></div><div id="map-lmtq" style="display:none"></div>
 <div id="map-thc" style="display:none"><div class="bar2"><h2>⚔️ Thiên Hạ Chiến</h2><span id="thc-day">Ngày 1</span></div><p class="c" style="opacity:.8">27 thành · mỗi thành 1 mảng màu theo phe. Chạm 1 thành để xem, tấn công thành địch. <button class="ghost" id="thc-nextday" style="margin-left:6px">📅 Qua ngày</button></p><div id="thc-map" class="thc-map"></div><div id="thc-info" class="thc-info">Chạm 1 thành trên bản đồ để xem chi tiết.</div></div>
 </section>
 <section class="scr" id="s-dt"><div class="bar2"><h2>Danh tướng lục</h2><button class="ghost" id="dt-back">Quay lại</button></div><div id="dtlist" class="dtl"></div></section>
@@ -1337,6 +1338,236 @@ function testFull(){
  SET.testFull=true;saveSet();saveGame();
  say('🎉 Đã mở khóa test: full tất cả! (120 tướng Lv20, cây kỹ năng full, 20 lá kế, 20 chương, thủ thành full)');
  setShow()}
+/* LIEN MINH TAM QUOC (GĐ1) — mode MOBA 5 tuong 3 duong. Mo bang meo: bam tab Cay ky nang 3 lan. */
+const LQ={team:[],lane:[],match:null,streak:0};
+const LMTQ_LANE_N={top:'Top',mid:'Mid',bot:'Bot',jungle:'Rừng'};
+const LMTQ_ROLE_N={tank:'Đỡ đòn',mage:'Pháp sư',sup:'Hỗ trợ',ass:'Sát thủ',dmg:'Sát thương'};
+const LMTQ_FIT={top:['tank'],mid:['mage','ass'],bot:['dmg','sup'],jungle:['ass','dmg']};
+function lmtqRole(c){
+ const sd=c.sd||'';
+ if(c.t==='H'||c.t==='B'||c.t==='R')return 'sup';
+ if(c.t==='X'&&/đồng minh/.test(sd)&&/(hồi|lá chắn|tăng.*sức mạnh|nhận lá chắn)/.test(sd)&&!/gây.*sát thương lên toàn bộ địch/.test(sd))return 'sup';
+ if(c.t==='F'||c.t==='A'||c.t==='E'||c.t==='T')return 'mage';
+ if(c.t==='X'&&/toàn bộ địch/.test(sd)&&/(thiêu|choáng|giảm)/.test(sd))return 'mage';
+ if(c.d>=82)return 'tank';
+ if(c.a>=95)return 'ass';
+ return 'dmg';
+}
+function lmtqLaneFor(i){const r=lmtqRole(C[i]);return r==='tank'?'top':r==='mage'?'mid':r==='sup'?'bot':r==='ass'?'jungle':'bot';}
+function lmtqFixLanes(){
+ const want={top:1,mid:1,bot:2,jungle:1};
+ for(let g=0;g<10;g++){
+  const count={top:0,mid:0,bot:0,jungle:0};
+  LQ.lane.forEach(l=>count[l]=(count[l]||0)+1);
+  const over=['top','mid','bot','jungle'].find(l=>count[l]>want[l]);
+  const under=['top','mid','bot','jungle'].find(l=>count[l]<want[l]);
+  if(!over||!under)break;
+  let best=-1,bs=-1;
+  LQ.lane.forEach((l,i)=>{if(l!==over)return;const r=lmtqRole(C[LQ.team[i]]);const sc=LMTQ_FIT[under].includes(r)?2:(r==='dmg'?1:0);if(sc>bs){bs=sc;best=i;}});
+  if(best<0)best=LQ.lane.findIndex(l=>l===over);
+  if(best<0)break;
+  LQ.lane[best]=under;
+ }
+}
+function lmtqSuggest(){
+ const own=S.own.slice();
+ const byRole={tank:[],mage:[],dmg:[],sup:[],ass:[]};
+ own.forEach(i=>{byRole[lmtqRole(C[i])].push(i);});
+ const score=i=>C[i].a+C[i].d;
+ Object.values(byRole).forEach(a=>a.sort((x,y)=>score(y)-score(x)));
+ const used=new Set(),team=[];
+ ['tank','mage','dmg','sup','ass'].forEach(r=>{const a=byRole[r]||[];for(const i of a){if(!used.has(i)){used.add(i);team.push(i);break;}}});
+ while(team.length<5){
+  const rest=own.filter(i=>!used.has(i)).sort((x,y)=>score(y)-score(x));
+  if(!rest.length)break;
+  used.add(rest[0]);team.push(rest[0]);
+ }
+ if(team.length<5)return;
+ LQ.team=team.slice(0,5);
+ LQ.lane=LQ.team.map(i=>lmtqLaneFor(i));
+ lmtqFixLanes();
+ lmtqShow();
+}
+function lmtqTry(){
+ if(!$('#s-map').classList.contains('on'))show('map');
+ ['camp','boss','than','tree','thc','tower','lmtq'].forEach(t=>{const el=$('#tab-'+t);if(el)el.classList.toggle('on',t=='lmtq')});
+ $('#nodes').style.display='none';$('#map-tree').style.display='none';$('#map-thc').style.display='none';
+ const mt=$('#map-tower');if(mt)mt.style.display='none';
+ const ml=$('#map-lmtq');if(ml)ml.style.display='block';
+ lmtqShow();
+}
+function lmtqShow(){
+ const el=$('#map-lmtq');if(!el)return;
+ if(!LQ.match){lmtqShowDraft();return;}
+ lmtqShowMatch();
+}
+function lmtqShowDraft(){
+ const el=$('#map-lmtq');if(!el)return;
+ const own=S.own.slice();
+ const RORD={SR:0,S:1,R:2,N:3};
+ own.sort((a,b)=>(RORD[C[a].r]-RORD[C[b].r])||((C[b].a+C[b].d)-(C[a].a+C[a].d)));
+ const count={top:0,mid:0,bot:0,jungle:0};
+ LQ.lane.forEach(l=>count[l]=(count[l]||0)+1);
+ const valid=LQ.team.length===5&&count.top===1&&count.mid===1&&count.bot===2&&count.jungle===1;
+ const LN=LMTQ_LANE_N;
+ el.innerHTML='<div class="bar2"><h2>⚔️ Liên Minh Tam Quốc</h2><span style="opacity:.7">5 tướng · 3 đường</span></div>'
+ +'<p style="opacity:.85">Chọn 5 tướng, xếp mỗi người 1 đường (Top 1 · Mid 1 · Bot 2 · Rừng 1). Phá nhà chính địch để thắng. HLV sẽ gợi ý đội hình và nhắc nước đi trong trận.</p>'
+ +'<div class="bar2"><button class="btn" id="lq-sug">🤖 HLV gợi ý đội hình</button><button class="btn" id="lq-go"'+(valid?'':' disabled')+'>▶ Bắt đầu trận</button></div>'
+ +'<h3 style="margin:10px 0 6px">Đội hình ('+LQ.team.length+'/5)'+(valid?' · ✅ đủ đường':'')+'</h3>'
+ +'<div style="display:flex;flex-wrap:wrap;gap:8px">'+(LQ.team.map((i,k)=>{const c=C[i];return '<div class="chap" style="min-width:120px"><b>'+c.n+'</b> <small>('+LMTQ_ROLE_N[lmtqRole(c)]+')</small><br><button class="ghost" id="lq-lane-'+k+'">'+(LN[LQ.lane[k]]||'?')+'</button> <button class="ghost" id="lq-rm-'+k+'">✕</button></div>';}).join('')||'<div style="opacity:.6">Chưa chọn tướng nào.</div>')+'</div>'
+ +'<h3 style="margin:12px 0 6px">Tướng của bạn ('+own.length+')</h3>'
+ +'<div style="display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto">'+own.map(i=>{const c=C[i];const inT=LQ.team.includes(i);return '<button class="ghost" id="lq-pick-'+i+'" style="'+(inT?'border-color:var(--gold);color:var(--gold);':'')+'">'+c.n+' <small>'+LMTQ_ROLE_N[lmtqRole(c)]+' · '+c.a+'/'+c.d+'</small></button>';}).join('')+'</div>';
+ const sug=$('#lq-sug');if(sug)sug.onclick=()=>lmtqSuggest();
+ const go=$('#lq-go');if(go)go.onclick=()=>{if(LQ.team.length===5)lmtqStart();};
+ LQ.team.forEach((i,k)=>{
+  const lb=$('#lq-lane-'+k);if(lb)lb.onclick=()=>{const order=['top','mid','bot','jungle'];const cur=order.indexOf(LQ.lane[k]);LQ.lane[k]=order[(cur+1)%4];lmtqShow();};
+  const rm=$('#lq-rm-'+k);if(rm)rm.onclick=()=>{LQ.team.splice(k,1);LQ.lane.splice(k,1);lmtqShow();};
+ });
+ own.forEach(i=>{
+  const b=$('#lq-pick-'+i);if(!b)return;
+  b.onclick=()=>{
+   const ix=LQ.team.indexOf(i);
+   if(ix>=0){LQ.team.splice(ix,1);LQ.lane.splice(ix,1);}
+   else if(LQ.team.length<5){LQ.team.push(i);LQ.lane.push(lmtqLaneFor(i));}
+   lmtqShow();
+  };
+ });
+}
+function lmtqStart(){
+ if(LQ.team.length!==5)return;
+ const count={top:0,mid:0,bot:0,jungle:0};
+ LQ.lane.forEach(l=>count[l]=(count[l]||0)+1);
+ if(!(count.top===1&&count.mid===1&&count.bot===2&&count.jungle===1))return;
+ const enLv=Math.max(1,Math.round(LQ.team.reduce((s,i)=>s+(S.lv[i]||1),0)/5));
+ const mkH=(i,lane,side,elv)=>{const u=mk(i,side,1,elv);return {i,lane,role:lmtqRole(C[i]),hp:u.mhp,mhp:u.mhp,atk:u.atk,def:u.def,down:0,farm:0};};
+ const my=LQ.team.map((i,k)=>mkH(i,LQ.lane[k],1));
+ const byRole={tank:[],mage:[],dmg:[],sup:[],ass:[]};
+ for(let i=0;i<C.length;i++)byRole[lmtqRole(C[i])].push(i);
+ const used=new Set();
+ const pickR=r=>{const a=(byRole[r]||[]).filter(i=>!used.has(i));if(!a.length)return null;const i=a[Math.floor(Math.random()*a.length)];used.add(i);return i;};
+ const enIdx=[pickR('tank'),pickR('mage'),pickR('dmg'),pickR('sup'),pickR('ass')||pickR('dmg')].filter(i=>i!=null);
+ while(enIdx.length<5){const i=Math.floor(Math.random()*C.length);if(!used.has(i)){used.add(i);enIdx.push(i);}}
+ const enLane=['top','mid','bot','bot','jungle'];
+ const en=enIdx.map((i,k)=>mkH(i,enLane[k],0,enLv));
+ LQ.match={wave:1,act:null,my,en,twMy:{top:[500,500],mid:[500,500],bot:[500,500]},twEn:{top:[500,500],mid:[500,500],bot:[500,500]},nxMy:1000,nxEn:1000,log:['⚔️ Trận đấu bắt đầu! Phá nhà chính địch để thắng.'],tip:'HLV: Đánh đợt đầu để xem đường nào mạnh.',over:false};
+ lmtqShow();
+}
+function lmtqPow(h,lane){
+ if(!h||h.hp<=0||h.down>0)return 0;
+ let p=h.atk+h.def*0.5;
+ if((LMTQ_FIT[lane]||[]).includes(h.role))p*=1.2;
+ if(h.farm)p*=1+h.farm*0.08;
+ return p;
+}
+function lmtqHitTower(M,side,lane,dmg){
+ const tw=side==='en'?M.twEn:M.twMy;
+ let left=dmg;
+ for(let k=0;k<2&&left>0;k++){const take=Math.min(tw[lane][k],left);tw[lane][k]-=take;left-=take;}
+ if(left>0){if(side==='en')M.nxEn=Math.max(0,M.nxEn-left);else M.nxMy=Math.max(0,M.nxMy-left);}
+}
+function lmtqWave(){
+ const M=LQ.match;if(!M||M.over)return;
+ const act=M.act;M.act=null;
+ [...M.my,...M.en].forEach(h=>{if(h.down>0){h.down--;if(h.down===0&&h.hp<=0)h.hp=Math.round(h.mhp*0.5);}});
+ const R=()=>0.85+Math.random()*0.3;
+ const lanes=['top','mid','bot'];
+ const log=[];
+ const myJ=M.my.find(h=>h.lane==='jungle');
+ const enJ=M.en.find(h=>h.lane==='jungle');
+ let gankLane=null,pushLane=null;
+ if(act&&act.indexOf('gank-')===0)gankLane=act.slice(5);
+ if(act&&act.indexOf('push-')===0)pushLane=act.slice(5);
+ if(act==='farm'&&myJ&&myJ.hp>0&&myJ.down<=0){myJ.farm=Math.min(5,(myJ.farm||0)+1);myJ.hp=Math.min(myJ.mhp,myJ.hp+Math.round(myJ.mhp*0.15));log.push('🌿 Rừng farm: '+C[myJ.i].n+' +8% sức mạnh, hồi 15% máu.');}
+ let enGank=null;
+ if(enJ&&enJ.hp>0&&enJ.down<=0){
+  if(Math.random()<0.5)enGank=lanes[Math.floor(Math.random()*3)];
+  else enJ.farm=Math.min(5,(enJ.farm||0)+1);
+ }
+ for(const lane of lanes){
+  const myH=M.my.filter(h=>h.lane===lane);
+  const enH=M.en.filter(h=>h.lane===lane);
+  let myP=myH.reduce((s,h)=>s+lmtqPow(h,lane),0);
+  let enP=enH.reduce((s,h)=>s+lmtqPow(h,lane),0);
+  if(gankLane===lane&&myJ&&myJ.hp>0&&myJ.down<=0){myP+=lmtqPow(myJ,lane);myJ.hp=Math.max(1,myJ.hp-20);}
+  if(enGank===lane&&enJ&&enJ.hp>0&&enJ.down<=0){enP+=lmtqPow(enJ,lane);enJ.hp=Math.max(1,enJ.hp-20);}
+  if(pushLane===lane)myP*=1.3;
+  myP*=R();enP*=R();
+  const diff=myP-enP;
+  if(diff>10){
+   const dmg=60+Math.round(diff*0.5);
+   lmtqHitTower(M,'en',lane,dmg);
+   enH.forEach(h=>{if(h.hp>0){h.hp-=Math.round(diff*0.25);if(h.hp<=0){h.hp=0;h.down=1;log.push('💀 '+C[h.i].n+' gục!');}}});
+   log.push('⚔️ '+LMTQ_LANE_N[lane]+': thắng, trụ địch -'+dmg+'.');
+  }else if(diff<-10){
+   const dmg=60+Math.round(-diff*0.5);
+   lmtqHitTower(M,'my',lane,dmg);
+   myH.forEach(h=>{if(h.hp>0){h.hp-=Math.round(-diff*0.25);if(h.hp<=0){h.hp=0;h.down=1;log.push('💀 '+C[h.i].n+' gục!');}}});
+   log.push('⚔️ '+LMTQ_LANE_N[lane]+': thua, trụ mình -'+dmg+'.');
+  }else{
+   myH.forEach(h=>{if(h.hp>0)h.hp=Math.max(1,h.hp-10);});
+   enH.forEach(h=>{if(h.hp>0)h.hp=Math.max(1,h.hp-10);});
+   log.push('⚔️ '+LMTQ_LANE_N[lane]+': hòa.');
+  }
+ }
+ M.wave++;
+ M.log=log.concat(M.log).slice(0,8);
+ if(M.nxEn<=0){lmtqEnd(true);return;}
+ if(M.nxMy<=0){lmtqEnd(false);return;}
+ M.tip=lmtqTip();
+ lmtqShow();
+}
+function lmtqTip(){
+ const M=LQ.match;if(!M)return '';
+ if(M.nxEn<=300)return 'HLV: Nhà chính địch sắp vỡ ('+M.nxEn+')! Tập trung đẩy đường đã mở.';
+ if(M.nxMy<=300)return 'HLV: Nhà chính mình nguy hiểm ('+M.nxMy+')! Về thủ ngay.';
+ for(const lane of ['top','mid','bot']){
+  const tw=M.twEn[lane];
+  if(tw[0]<=0&&tw[1]<=150)return 'HLV: Trụ '+LMTQ_LANE_N[lane]+' địch sắp vỡ, đẩy mạnh đường này!';
+ }
+ for(const lane of ['top','mid','bot']){
+  const tw=M.twMy[lane];
+  if(tw[0]<=0&&tw[1]<=150)return 'HLV: Trụ '+LMTQ_LANE_N[lane]+' mình sắp vỡ, cân nhắc gank hoặc về thủ.';
+ }
+ const down=M.my.find(h=>h.down>0);
+ if(down)return 'HLV: '+C[down.i].n+' đang gục, sẽ hồi lại đợt sau. Đừng để mất thêm người.';
+ return 'HLV: Đường nào đang thua thì gank đường đó. Rừng farm sẽ mạnh dần theo đợt.';
+}
+function lmtqEnd(win){
+ const M=LQ.match;if(!M)return;
+ M.over=true;
+ M.log.unshift(win?'🏆 CHIẾN THẮNG! Nhà chính địch đã vỡ.':'💔 THẤT BẠI! Nhà chính mình đã vỡ.');
+ M.tip=win?'HLV: Làm tốt lắm! Thử thách khó hơn đang chờ.':'HLV: Đừng nản. Xem lại đội hình — có thể thiếu đỡ đòn hoặc hỗ trợ.';
+ LQ.team.forEach(i=>addXp(i,win?30:10,30));
+ lmtqShow();
+}
+function lmtqShowMatch(){
+ const M=LQ.match;const el=$('#map-lmtq');if(!el||!M)return;
+ const bar=(hp,mhp)=>{const p=Math.max(0,Math.round(hp/mhp*100));return '<div style="background:#0008;border:1px solid #6b5a3c;border-radius:4px;height:10px"><div style="width:'+p+'%;height:100%;background:'+(p>50?'#2f9a64':p>25?'#f2c94c':'#c0392b')+';border-radius:4px"></div></div>';};
+ const chip=h=>{const c=C[h.i];const down=h.down>0||h.hp<=0;return '<div style="opacity:'+(down?0.45:1)+'"><b>'+c.n+'</b> <small>'+LMTQ_ROLE_N[h.role]+' · HP '+h.hp+'/'+h.mhp+(h.farm?' · 🌿+'+(h.farm*8)+'%':'')+(down?' · 💀 gục':'')+'</small></div>';};
+ const laneBlock=lane=>{
+  const myH=M.my.filter(h=>h.lane===lane),enH=M.en.filter(h=>h.lane===lane);
+  const twStr=tw=>tw[0]>0?'Trụ ngoài '+tw[0]+'/500':tw[1]>0?'Trụ trong '+tw[1]+'/500':'Đã vỡ';
+  return '<div class="chap" style="margin-bottom:8px"><div class="bar2"><b>🛤️ '+LMTQ_LANE_N[lane]+'</b><span style="opacity:.7">Trụ mình: '+twStr(M.twMy[lane])+' · Trụ địch: '+twStr(M.twEn[lane])+'</span></div><div style="display:flex;justify-content:space-between;gap:8px"><div>'+(myH.map(chip).join('')||'<small>—</small>')+'</div><div style="text-align:right">'+(enH.map(chip).join('')||'<small>—</small>')+'</div></div></div>';
+ };
+ const jgMy=M.my.find(h=>h.lane==='jungle'),jgEn=M.en.find(h=>h.lane==='jungle');
+ const acts=[['gank-top','Gank Top'],['gank-mid','Gank Mid'],['gank-bot','Gank Bot'],['farm','🌿 Farm Rừng'],['push-top','Đẩy Top'],['push-mid','Đẩy Mid'],['push-bot','Đẩy Bot']];
+ el.innerHTML='<div class="bar2"><h2>⚔️ Liên Minh Tam Quốc · Đợt '+M.wave+'</h2><span>'+(M.over?'🏁 Kết thúc':'⏳ Đang đánh')+'</span></div>'
+ +'<div class="bar2"><span>🏠 Nhà mình</span><span>'+M.nxMy+'/1000</span></div>'+bar(M.nxMy,1000)
+ +'<div class="bar2" style="margin-top:4px"><span>🏠 Nhà địch</span><span>'+M.nxEn+'/1000</span></div>'+bar(M.nxEn,1000)
+ +'<div style="margin:10px 0">'+laneBlock('top')+laneBlock('mid')+laneBlock('bot')+'</div>'
+ +'<div class="chap" style="margin-bottom:8px"><div class="bar2"><b>🌿 Rừng</b><span style="opacity:.7">Gank hoặc farm để mạnh dần</span></div><div style="display:flex;justify-content:space-between;gap:8px"><div>'+(jgMy?chip(jgMy):'<small>—</small>')+'</div><div style="text-align:right">'+(jgEn?chip(jgEn):'<small>—</small>')+'</div></div></div>'
+ +'<p style="background:#0006;border:1px solid #4a3a2e;border-radius:8px;padding:8px">🤖 '+(M.tip||'')+'</p>'
+ +(M.over?'<div class="bar2"><button class="btn" id="lq-again">🔄 Chơi lại</button><button class="ghost" id="lq-back">Về chọn đội</button></div>'
+ :'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">'+acts.map(a=>'<button class="ghost" id="lq-act-'+a[0]+'" style="'+(M.act===a[0]?'border-color:var(--gold);color:var(--gold);':'')+'">'+a[1]+'</button>').join('')+'</div><button class="btn" id="lq-wave">▶ Đánh đợt '+M.wave+'</button>')
+ +'<div style="margin-top:10px;opacity:.85">'+M.log.map(l=>'<div>· '+l+'</div>').join('')+'</div>';
+ if(M.over){
+  const ag=$('#lq-again');if(ag)ag.onclick=()=>{LQ.match=null;lmtqShow();};
+  const bk=$('#lq-back');if(bk)bk.onclick=()=>{LQ.match=null;lmtqShow();};
+ }else{
+  acts.forEach(a=>{const b=$('#lq-act-'+a[0]);if(b)b.onclick=()=>{M.act=M.act===a[0]?null:a[0];lmtqShow();};});
+  const wv=$('#lq-wave');if(wv)wv.onclick=()=>lmtqWave();
+ }
+}
 function thcTry(){if(SET.thcSecret){thcShow();return}
  if(!$('#s-map').classList.contains('on'))show('map');
  $('#tab-camp').classList.toggle('on',false);$('#tab-boss').classList.toggle('on',false);$('#tab-than').classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',true);
@@ -1457,7 +1688,7 @@ function farmIdx(){if(S.mode=='boss'||!S.nodes.length)return -1;
  if(S.cur<=0)return -1;
  return S.nodes[S.cur-1].done?S.cur-1:-1}
 function farmChaps(){const d=new Set();const fi=farmIdx();if(fi>=0)d.add(S.nodes[fi].ch);if(S.nodes.some(n=>n.ch==19&&n.done))d.add(19);return d}
-function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes').style.display='';$('#map-tree').style.display='none';$('#map-thc').style.display='none';const mt=$('#map-tower');if(mt)mt.style.display='none';const ttb=$('#tab-tower');if(ttb)ttb.classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',false);$('#tab-thc').innerHTML=SET.thcSecret?'⚔️ Thiên Hạ Chiến':'🔒 Thiên Hạ Chiến';$('#tab-thc').style.display=SET.thcSecret?'':'none';const tt=$('#tab-tower');if(tt){tt.innerHTML='🗼 Tháp Vô Tận';tt.style.display=''}$('#tab-camp').classList.toggle('on',S.mode!='boss');$('#tab-boss').classList.toggle('on',S.mode=='boss'&&S.bgroup!='than');$('#tab-than').classList.toggle('on',S.mode=='boss'&&S.bgroup=='than');if(S.mode=='boss'){$('#m-own').textContent=(S.bgroup=='than'?'Thần tướng':'Ma tướng')+' · '+S.nodes.filter(n=>n.done).length+'/'+S.nodes.length+' ải';$('#nodes').replaceChildren(...S.nodes.map((n,i)=>{const b=BOSSES[n.bossIdx],d=document.createElement('button');d.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'');d.style.setProperty('--c','var(--'+b.f+')');d.innerHTML='<b>★ '+b.n+'</b><small>'+FN[b.f]+' · '+b.hp+' máu</small>';d.onclick=()=>{S.stage=i;openDeck()};return d}));return}const d=S.nodes.filter(n=>n.done).length;$('#m-own').textContent=`${LORDS[S.lord].n} · Tướng: ${S.own.length} · Ải: ${d}/${S.nodes.length}`+(S.pend?` · Bonus S/SR: +${S.pend}%`:'');const mh=$('#map-hint');if(mh)mh.textContent=campDone()?'🎉 Đã thống nhất thiên hạ! Toàn bộ ải đã mở — farm bất kỳ ải nào, XP ×3.':'Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.';
+function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes').style.display='';$('#map-tree').style.display='none';$('#map-thc').style.display='none';const mt=$('#map-tower');if(mt)mt.style.display='none';const ml=$('#map-lmtq');if(ml)ml.style.display='none';const ttb=$('#tab-tower');if(ttb)ttb.classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',false);$('#tab-thc').innerHTML=SET.thcSecret?'⚔️ Thiên Hạ Chiến':'🔒 Thiên Hạ Chiến';$('#tab-thc').style.display=SET.thcSecret?'':'none';const tl2=$('#tab-lmtq');if(tl2){tl2.style.display=SET.lmtq?'':'none';tl2.classList.toggle('on',false);}const tt=$('#tab-tower');if(tt){tt.innerHTML='🗼 Tháp Vô Tận';tt.style.display=''}$('#tab-camp').classList.toggle('on',S.mode!='boss');$('#tab-boss').classList.toggle('on',S.mode=='boss'&&S.bgroup!='than');$('#tab-than').classList.toggle('on',S.mode=='boss'&&S.bgroup=='than');if(S.mode=='boss'){$('#m-own').textContent=(S.bgroup=='than'?'Thần tướng':'Ma tướng')+' · '+S.nodes.filter(n=>n.done).length+'/'+S.nodes.length+' ải';$('#nodes').replaceChildren(...S.nodes.map((n,i)=>{const b=BOSSES[n.bossIdx],d=document.createElement('button');d.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'');d.style.setProperty('--c','var(--'+b.f+')');d.innerHTML='<b>★ '+b.n+'</b><small>'+FN[b.f]+' · '+b.hp+' máu</small>';d.onclick=()=>{S.stage=i;openDeck()};return d}));return}const d=S.nodes.filter(n=>n.done).length;$('#m-own').textContent=`${LORDS[S.lord].n} · Tướng: ${S.own.length} · Ải: ${d}/${S.nodes.length}`+(S.pend?` · Bonus S/SR: +${S.pend}%`:'');const mh=$('#map-hint');if(mh)mh.textContent=campDone()?'🎉 Đã thống nhất thiên hạ! Toàn bộ ải đã mở — farm bất kỳ ải nào, XP ×3.':'Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.';
  S.exp=S.exp||{};
  const farm=farmChaps();const fi=farmIdx();
  const main=[],old=[];
@@ -1684,7 +1915,7 @@ function chainInfo(i){const c=KE_CHAIN[i],f=(S.chainFound||[]).includes(i);
 $('#go-bp').onclick=bpShow;
 $('#bp-back').onclick=()=>show('menu');
 
-$('#tab-tree').onclick=()=>treeShow();$('#tab-thc').onclick=()=>thcTry();const tb=$('#tab-tower');if(tb)tb.onclick=()=>towerTry();
+$('#tab-tree').onclick=()=>{LQ.streak++;if(LQ.streak>=3&&!SET.lmtq){SET.lmtq=true;saveSet();const t=$('#tab-lmtq');if(t)t.style.display='';}treeShow();};$('#tab-thc').onclick=()=>thcTry();const tb=$('#tab-tower');if(tb)tb.onclick=()=>towerTry();const tl=$('#tab-lmtq');if(tl)tl.onclick=()=>lmtqTry();
 $('#tree-reset').onclick=()=>treeReset();
 $('#dt-back').onclick=()=>show('menu');
 function lordShow(){show('lord');$('#lords').replaceChildren(...Object.keys(LORDS).map(k=>{const l=LORDS[k],cc=C.find(c=>c.n==l.n);const b=document.createElement('button');b.className='lord';
@@ -2132,6 +2363,33 @@ function loadVid(key){
   })();
   return VIDP[key];
 }
+/* ONLINE — so nguoi dang choi (Firebase Realtime Database).
+   Ellie dien config tu Firebase console vao FB_CFG de bat.
+   Neu de trong thi game chay binh thuong, chi khong hien so online. */
+const FB_CFG={apiKey:'',authDomain:'',databaseURL:'',projectId:''};
+function fbShow(n){const el=document.querySelector('#online'),num=document.querySelector('#online-n');if(!el||!num)return;num.textContent=n;el.style.display='';}
+function fbInit(){
+ if(!FB_CFG.databaseURL||!FB_CFG.apiKey)return;
+ const load=src=>new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=rej;document.head.appendChild(t)});
+ load('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js')
+ .then(()=>load('https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js'))
+ .then(()=>{
+  firebase.initializeApp(FB_CFG);
+  const db=firebase.database();
+  let id=sessionStorage.getItem('tqth_fb_id');
+  if(!id){id='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);sessionStorage.setItem('tqth_fb_id',id);}
+  const ref=db.ref('presence/'+id);
+  db.ref('.info/connected').on('value',snap=>{if(snap.val()===true){ref.onDisconnect().remove();ref.set({t:firebase.database.ServerValue.TIMESTAMP});}});
+  setInterval(()=>{try{ref.set({t:firebase.database.ServerValue.TIMESTAMP})}catch(e){}},20000);
+  db.ref('presence').on('value',snap=>{
+   const now=Date.now();let n=0;
+   snap.forEach(ch=>{const v=ch.val();if(v&&v.t&&now-v.t<90000)n++;});
+   fbShow(n);
+  });
+ })
+ .catch(()=>{});
+}
+fbInit();
 ['chudu','quanvu','gcl','simay','trinhpho','dienvi'].forEach(k=>loadVid(k));
 async function simayFx(u,s,o,foes,tg){
   const f=$('.field');if(!f||!u||!u.el)return false;
