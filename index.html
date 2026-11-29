@@ -2081,12 +2081,12 @@ function loadVid(key){
   VIDP[key]=(async()=>{
     try{
       const r=await fetch('videos/'+key+'.b64');
-      if(!r.ok)return null;
+      if(!r.ok){delete VIDP[key];return null;}
       const b64=(await r.text()).trim();
-      if(!b64)return null;
+      if(!b64){delete VIDP[key];return null;}
       VID[key]='data:video/mp4;base64,'+b64;
       return VID[key];
-    }catch(e){return null}
+    }catch(e){delete VIDP[key];return null}
   })();
   return VIDP[key];
 }
