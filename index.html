@@ -627,7 +627,7 @@ body.pc #s-war .hero img{width:42px}
 <div class="bar2"><h2>Bản đồ Tam Quốc</h2><span id="m-own"></span></div>
 <div class="ctl"><button class="ghost" id="m-menu">Về menu</button><button class="btn" id="m-save">Lưu game</button></div>
 <div class="tabs"><button class="ghost tab" id="tab-camp">Chiến dịch</button><button class="ghost tab" id="tab-boss">Ma tướng</button><button class="ghost tab" id="tab-than">Thần tướng</button><button class="ghost tab" id="tab-tree">🌳 Cây kỹ năng</button><button class="ghost tab" id="tab-thc" style="display:none">⚔️ Thiên Hạ Chiến</button><button class="ghost tab" id="tab-tower">🗼 Tháp Vô Tận</button></div>
-<p class="c" style="opacity:.8">Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.</p>
+<p class="c" id="map-hint" style="opacity:.8">Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.</p>
 <div id="nodes"></div>
 <div id="map-tree" style="display:none"><div class="bar2"><h2 id="tree-h">🌳 Cây Kỹ Năng</h2><span id="tree-pts"></span></div><div id="tree-body"></div><div class="bar2" style="margin-top:8px"><button class="ghost" id="tree-reset">↺ Reset điểm</button></div></div>
 <div id="map-tower" style="display:none"><div id="tower-box"></div></div>
@@ -1451,12 +1451,13 @@ $('#go-save').onclick=e=>{const ok=saveGame();refreshMenu();e.currentTarget.text
 $('#go-cont').onclick=async()=>{const raw=await cloudRaw();if(loadGame(raw))mapShow()};
 $('#go-del').onclick=()=>{try{localStorage.removeItem(SK_KEY)}catch(e){}try{localStorage.removeItem('tqth_set')}catch(e){}Object.keys(SET).forEach(k=>delete SET[k]);Object.assign(SET,{sfx:true,fps:false,fx:'full',sfxVol:0.8,shake:true,pc:'auto',amb:true});cloudDel();CLOUD_HAS=false;refreshMenu()};
 $('#m-save').onclick=e=>{const ok=saveGame();e.currentTarget.textContent=ok?'Đã lưu ✓':'Không lưu được';setTimeout(()=>e.currentTarget.textContent='Lưu game',1200)};
+function campDone(){const cn=(S.mode=='boss'&&S.cnodes)?S.cnodes:S.nodes;return cn.length>0&&cn.every(n=>n.done)}
 function farmIdx(){if(S.mode=='boss'||!S.nodes.length)return -1;
  if(S.cur<0||S.cur>=S.nodes.length){const i=S.nodes.length-1;return S.nodes[i].done?i:-1}
  if(S.cur<=0)return -1;
  return S.nodes[S.cur-1].done?S.cur-1:-1}
 function farmChaps(){const d=new Set();const fi=farmIdx();if(fi>=0)d.add(S.nodes[fi].ch);if(S.nodes.some(n=>n.ch==19&&n.done))d.add(19);return d}
-function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes').style.display='';$('#map-tree').style.display='none';$('#map-thc').style.display='none';const mt=$('#map-tower');if(mt)mt.style.display='none';const ttb=$('#tab-tower');if(ttb)ttb.classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',false);$('#tab-thc').innerHTML=SET.thcSecret?'⚔️ Thiên Hạ Chiến':'🔒 Thiên Hạ Chiến';$('#tab-thc').style.display=SET.thcSecret?'':'none';const tt=$('#tab-tower');if(tt){tt.innerHTML='🗼 Tháp Vô Tận';tt.style.display=''}$('#tab-camp').classList.toggle('on',S.mode!='boss');$('#tab-boss').classList.toggle('on',S.mode=='boss'&&S.bgroup!='than');$('#tab-than').classList.toggle('on',S.mode=='boss'&&S.bgroup=='than');if(S.mode=='boss'){$('#m-own').textContent=(S.bgroup=='than'?'Thần tướng':'Ma tướng')+' · '+S.nodes.filter(n=>n.done).length+'/'+S.nodes.length+' ải';$('#nodes').replaceChildren(...S.nodes.map((n,i)=>{const b=BOSSES[n.bossIdx],d=document.createElement('button');d.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'');d.style.setProperty('--c','var(--'+b.f+')');d.innerHTML='<b>★ '+b.n+'</b><small>'+FN[b.f]+' · '+b.hp+' máu</small>';d.onclick=()=>{S.stage=i;openDeck()};return d}));return}const d=S.nodes.filter(n=>n.done).length;$('#m-own').textContent=`${LORDS[S.lord].n} · Tướng: ${S.own.length} · Ải: ${d}/${S.nodes.length}`+(S.pend?` · Bonus S/SR: +${S.pend}%`:'');
+function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes').style.display='';$('#map-tree').style.display='none';$('#map-thc').style.display='none';const mt=$('#map-tower');if(mt)mt.style.display='none';const ttb=$('#tab-tower');if(ttb)ttb.classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',false);$('#tab-thc').innerHTML=SET.thcSecret?'⚔️ Thiên Hạ Chiến':'🔒 Thiên Hạ Chiến';$('#tab-thc').style.display=SET.thcSecret?'':'none';const tt=$('#tab-tower');if(tt){tt.innerHTML='🗼 Tháp Vô Tận';tt.style.display=''}$('#tab-camp').classList.toggle('on',S.mode!='boss');$('#tab-boss').classList.toggle('on',S.mode=='boss'&&S.bgroup!='than');$('#tab-than').classList.toggle('on',S.mode=='boss'&&S.bgroup=='than');if(S.mode=='boss'){$('#m-own').textContent=(S.bgroup=='than'?'Thần tướng':'Ma tướng')+' · '+S.nodes.filter(n=>n.done).length+'/'+S.nodes.length+' ải';$('#nodes').replaceChildren(...S.nodes.map((n,i)=>{const b=BOSSES[n.bossIdx],d=document.createElement('button');d.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'');d.style.setProperty('--c','var(--'+b.f+')');d.innerHTML='<b>★ '+b.n+'</b><small>'+FN[b.f]+' · '+b.hp+' máu</small>';d.onclick=()=>{S.stage=i;openDeck()};return d}));return}const d=S.nodes.filter(n=>n.done).length;$('#m-own').textContent=`${LORDS[S.lord].n} · Tướng: ${S.own.length} · Ải: ${d}/${S.nodes.length}`+(S.pend?` · Bonus S/SR: +${S.pend}%`:'');const mh=$('#map-hint');if(mh)mh.textContent=campDone()?'🎉 Đã thống nhất thiên hạ! Toàn bộ ải đã mở — farm bất kỳ ải nào, XP ×3.':'Đánh lần lượt từng ải. Hoàn thành 20 chương để thống nhất thiên hạ.';
  S.exp=S.exp||{};
  const farm=farmChaps();const fi=farmIdx();
  const main=[],old=[];
@@ -1464,10 +1465,10 @@ function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes
   const done=idx.every(i=>S.nodes[i].done),ex=!!S.exp[ch],act=farm.has(ch)||idx.some(i=>i==S.cur),fold=!act&&!ex;
   const st=idx.reduce((a,i)=>a+(S.nodes[i].stars||0),0);
   const h=document.createElement('div');h.className='chap'+(idx.some(i=>i==S.cur)?' open':'')+(done?' fin':'');
-  h.innerHTML=`<h3>${ch+1}. ${c.t} <small>(${c.y})</small>${done?' ✔ ★'+st:''}${!done&&!idx.some(i=>i==S.cur)?' 🔒':''}${farm.has(ch)?' 🔁 farm':''}${ch>=11?' 🌳':''}</h3>`+(fold?'':`<p>${c.b}</p>`);
+  h.innerHTML=`<h3>${ch+1}. ${c.t} <small>(${c.y})</small>${done?' ✔ ★'+st:''}${!done&&!idx.some(i=>i==S.cur)?' 🔒':''}${(farm.has(ch)||campDone())?' 🔁 farm':''}${ch>=11?' 🌳':''}</h3>`+(fold?'':`<p>${c.b}</p>`);
   if(!act)h.onclick=()=>{S.exp[ch]=!ex;mapShow()};
   if(!fold){const g=document.createElement('div');g.className='stages';
-   idx.forEach((i,k)=>{const n=S.nodes[i];const rp=(i===fi)||(n.ch==19&&n.done);const b=document.createElement('button');b.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'')+(rp?' farm':'');
+   idx.forEach((i,k)=>{const n=S.nodes[i];const rp=(i===fi)||(n.ch==19&&n.done)||(campDone()&&n.done);const b=document.createElement('button');b.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'')+(rp?' farm':'');
     b.style.setProperty('--c','var(--'+n.f+')');b.disabled=!rp&&i!=S.cur;
     b.innerHTML=`<b>${n.boss?'★ ':''}${rp?'🔁 ':''}Ải ${k+1}</b><small>${FN[n.f]}${n.done?' · '+'★'.repeat(n.stars):''}</small>`;
     b.onclick=e=>{e.stopPropagation();S.stage=i;openDeck()};g.appendChild(b)});
@@ -2539,7 +2540,7 @@ async function battle(){const my=tok;let r=0;
   if(++r>(S.en.hero.boss?150:60))return end(false)}}
 const NEED=lv=>20+5*lv;
 function addXp(i,a,cap){cap=cap||20;S.xp[i]=(S.xp[i]||0)+a;let lv=S.lv[i]||1;while(lv<cap&&S.xp[i]>=NEED(lv)){S.xp[i]-=NEED(lv);lv++}if(lv>=cap)S.xp[i]=0;S.lv[i]=lv}
-function gainXp(i){addXp(i,30)}
+function gainXp(i){addXp(i,(!S.mode&&campDone())?90:30)}
 const EXT=['hồi 9% máu cho đồng minh yếu nhất','nhận lá chắn 20% máu tối đa','gây thêm 80% sát thương lên mục tiêu','toàn đồng minh +25% sức mạnh trong 2 lượt','làm choáng 1 địch ngẫu nhiên 1 lượt','thiêu đốt 1 địch ngẫu nhiên 2 lượt'];
 function xk(c,j){const h=[...c.n].reduce((a,ch)=>a+ch.charCodeAt(0),0);return (h+(j?3:0))%6}
 function end(w){ambStop();if(S.mode=='tower'){const f=S.towerFloor||1;let xp=0,gold=0,tpD=0;if(w){xp=Math.round(towerXp(f)*((S.towerBuffs||[]).includes('xp')?1.25:1));S.team.forEach(i=>addXp(i,xp,30));gold=Math.round((towerIsBoss(f)?20:towerIsElite(f)?10:5)*((S.towerBuffs||[]).includes('goldfind')?1.5:1));S.gold=(S.gold||0)+gold;if(towerIsBoss(f))S.seals=(S.seals||0)+1;if(Math.random()<0.01){S.tp=(S.tp||0)+1;tpD=1}}sfx(w?'win':'lose');say(w?'Thắng tầng '+f+'! +'+xp+' XP · +'+gold+' 🪙'+(towerIsBoss(f)?' · +1 🔶 Ngọc Tỷ':'')+(tpD?' · 🍀 +1 điểm kỹ năng!':''):'Thua ở tầng '+f+'. Lượt chạy kết thúc.');setTimeout(()=>{if(w){S.towerFloor=f+1;S.towerBest=Math.max(S.towerBest||0,f);if(f%5==0)S.towerShop=1;saveGame();if(towerIsBoss(f))return reward();towerBuffDraft()}else{S.towerFloor=1;S.towerBuffs=[];S.gold=0;S.towerCardBuffs={};S.towerShop=0;saveGame();towerShow()}},1400);return}if(S.mode=='thc')(S.thcTeam||[]).forEach(i=>addXp(i,30,30));else S.team.forEach(gainXp);sfx(w?'win':'lose');say(w?'Quân địch đã bại!':'Toàn quân bị tiêu diệt...');
