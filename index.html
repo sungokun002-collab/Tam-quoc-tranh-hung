@@ -1455,7 +1455,7 @@ function farmIdx(){if(S.mode=='boss'||!S.nodes.length)return -1;
  if(S.cur<0||S.cur>=S.nodes.length){const i=S.nodes.length-1;return S.nodes[i].done?i:-1}
  if(S.cur<=0)return -1;
  return S.nodes[S.cur-1].done?S.cur-1:-1}
-function farmChaps(){const d=new Set();const fi=farmIdx();if(fi>=0)d.add(S.nodes[fi].ch);return d}
+function farmChaps(){const d=new Set();const fi=farmIdx();if(fi>=0)d.add(S.nodes[fi].ch);if(S.nodes.some(n=>n.ch==19&&n.done))d.add(19);return d}
 function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes').style.display='';$('#map-tree').style.display='none';$('#map-thc').style.display='none';const mt=$('#map-tower');if(mt)mt.style.display='none';const ttb=$('#tab-tower');if(ttb)ttb.classList.toggle('on',false);$('#tab-tree').classList.toggle('on',false);$('#tab-thc').classList.toggle('on',false);$('#tab-thc').innerHTML=SET.thcSecret?'⚔️ Thiên Hạ Chiến':'🔒 Thiên Hạ Chiến';$('#tab-thc').style.display=SET.thcSecret?'':'none';const tt=$('#tab-tower');if(tt){tt.innerHTML='🗼 Tháp Vô Tận';tt.style.display=''}$('#tab-camp').classList.toggle('on',S.mode!='boss');$('#tab-boss').classList.toggle('on',S.mode=='boss'&&S.bgroup!='than');$('#tab-than').classList.toggle('on',S.mode=='boss'&&S.bgroup=='than');if(S.mode=='boss'){$('#m-own').textContent=(S.bgroup=='than'?'Thần tướng':'Ma tướng')+' · '+S.nodes.filter(n=>n.done).length+'/'+S.nodes.length+' ải';$('#nodes').replaceChildren(...S.nodes.map((n,i)=>{const b=BOSSES[n.bossIdx],d=document.createElement('button');d.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'');d.style.setProperty('--c','var(--'+b.f+')');d.innerHTML='<b>★ '+b.n+'</b><small>'+FN[b.f]+' · '+b.hp+' máu</small>';d.onclick=()=>{S.stage=i;openDeck()};return d}));return}const d=S.nodes.filter(n=>n.done).length;$('#m-own').textContent=`${LORDS[S.lord].n} · Tướng: ${S.own.length} · Ải: ${d}/${S.nodes.length}`+(S.pend?` · Bonus S/SR: +${S.pend}%`:'');
  S.exp=S.exp||{};
  const farm=farmChaps();const fi=farmIdx();
@@ -1467,7 +1467,7 @@ function mapShow(){if(S.mode=='thc')S.mode=null;saveGame();show('map');$('#nodes
   h.innerHTML=`<h3>${ch+1}. ${c.t} <small>(${c.y})</small>${done?' ✔ ★'+st:''}${!done&&!idx.some(i=>i==S.cur)?' 🔒':''}${farm.has(ch)?' 🔁 farm':''}${ch>=11?' 🌳':''}</h3>`+(fold?'':`<p>${c.b}</p>`);
   if(!act)h.onclick=()=>{S.exp[ch]=!ex;mapShow()};
   if(!fold){const g=document.createElement('div');g.className='stages';
-   idx.forEach((i,k)=>{const n=S.nodes[i];const rp=(i===fi);const b=document.createElement('button');b.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'')+(rp?' farm':'');
+   idx.forEach((i,k)=>{const n=S.nodes[i];const rp=(i===fi)||(n.ch==19&&n.done);const b=document.createElement('button');b.className='node'+(n.done?' done':'')+(i==S.cur?' cur':'')+(rp?' farm':'');
     b.style.setProperty('--c','var(--'+n.f+')');b.disabled=!rp&&i!=S.cur;
     b.innerHTML=`<b>${n.boss?'★ ':''}${rp?'🔁 ':''}Ải ${k+1}</b><small>${FN[n.f]}${n.done?' · '+'★'.repeat(n.stars):''}</small>`;
     b.onclick=e=>{e.stopPropagation();S.stage=i;openDeck()};g.appendChild(b)});
