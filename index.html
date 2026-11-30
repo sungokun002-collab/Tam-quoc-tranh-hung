@@ -2201,38 +2201,50 @@ async function simayFx(u,s,o,foes,tg){
 
 
 async function trinhphoFx(u,s,o,foes,tg){
-  const f=$('.field');if(!f||!u||!u.el)return false;
+  const f=$('.field');if(!f)return false;
   const src=await loadVid('trinhpho');if(!src)return false;
-  const fr=f.getBoundingClientRect(),rb=u.el.getBoundingClientRect();
-  const side=Math.max(rb.width||64,rb.height||88)*1.3;
-  const cx=rb.left-fr.left+rb.width/2,cy=rb.top-fr.top+rb.height/2;
-  const box=document.createElement('div');box.className='trinhpho-vid';
-  box.style.left=Math.max(0,Math.min(cx-side/2,fr.width-side))+'px';
-  box.style.top=Math.max(0,Math.min(cy-side/2,fr.height-side))+'px';
-  box.style.width=side+'px';box.style.height=side+'px';
-  const v=document.createElement('video');
-  v.src=src;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;v.playbackRate=S.spd||1;
-  const hint=document.createElement('div');hint.className='trinhpho-skip';hint.textContent='Chạm để bỏ qua ✕';
-  box.appendChild(v);box.appendChild(hint);f.appendChild(box);
-  try{await v.play()}catch(e){box.remove();return false}
+  const list=skillList(u,s,o,foes,tg).filter(x=>x&&x.el);
+  if(!list.length)return false;
+  const fr=f.getBoundingClientRect();
+  const boxes=[];
+  list.forEach((t,ix)=>{
+    const rb=t.el.getBoundingClientRect();
+    const side=Math.max(rb.width||64,rb.height||88)*1.3;
+    const cx=rb.left-fr.left+rb.width/2,cy=rb.top-fr.top+rb.height/2;
+    const box=document.createElement('div');box.className='trinhpho-vid';
+    box.style.left=Math.max(0,Math.min(cx-side/2,fr.width-side))+'px';
+    box.style.top=Math.max(0,Math.min(cy-side/2,fr.height-side))+'px';
+    box.style.width=side+'px';box.style.height=side+'px';
+    const v=document.createElement('video');
+    v.src=src;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;v.playbackRate=S.spd||1;
+    box.appendChild(v);
+    if(ix===0){const hint=document.createElement('div');hint.className='trinhpho-skip';hint.textContent='Chạm để bỏ qua ✕';box.appendChild(hint);}
+    f.appendChild(box);boxes.push({box:box,v:v});
+  });
+  try{await Promise.all(boxes.map(b=>b.v.play()))}catch(e){boxes.forEach(b=>b.box.remove());return false}
   sfx('slash');
   const boom=setTimeout(()=>{sfx('big');shakeField('md');},2000/(S.spd||1));
   await new Promise(res=>{
-    const fin=()=>{clearTimeout(boom);clearTimeout(safe);box.classList.add('gone');setTimeout(()=>{box.remove();res();},350);};
-    v.onended=fin;box.onclick=fin;
-    const safe=setTimeout(fin,((v.duration||4)*1000)/(S.spd||1)+1500);
+    let done=false;
+    let safe;
+    const fin=()=>{if(done)return;done=true;clearTimeout(boom);clearTimeout(safe);boxes.forEach(b=>{b.box.classList.add('gone');setTimeout(()=>b.box.remove(),350)});res();};
+    boxes.forEach(b=>{b.v.onended=fin;b.box.onclick=fin;});
+    safe=setTimeout(fin,((boxes[0].v.duration||4)*1000)/(S.spd||1)+1500);
   });
   return true;
 }
+
 async function dienviFx(u,s,o,foes,tg){
-  const f=$('.field');if(!f||!u||!u.el)return false;
+  const f=$('.field');if(!f||!s||!s.hero||!s.hero.el)return false;
   const src=await loadVid('dienvi');if(!src)return false;
-  const fr=f.getBoundingClientRect(),rb=u.el.getBoundingClientRect();
-  const side=Math.max(rb.width||64,rb.height||88)*1.3;
+  const fr=f.getBoundingClientRect();
+  const lordEl=s.hero.el.querySelector('img')||s.hero.el;
+  const rb=lordEl.getBoundingClientRect();
+  const side=150;
   const cx=rb.left-fr.left+rb.width/2,cy=rb.top-fr.top+rb.height/2;
   const box=document.createElement('div');box.className='dienvi-vid';
   box.style.left=Math.max(0,Math.min(cx-side/2,fr.width-side))+'px';
-  box.style.top=Math.max(0,Math.min(cy-side/2,fr.height-side))+'px';
+  box.style.top=(cy-side/2)+'px';
   box.style.width=side+'px';box.style.height=side+'px';
   const v=document.createElement('video');
   v.src=src;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;v.playbackRate=S.spd||1;
@@ -2241,13 +2253,15 @@ async function dienviFx(u,s,o,foes,tg){
   try{await v.play()}catch(e){box.remove();return false}
   sfx('shield');
   const boom=setTimeout(()=>{sfx('big');shakeField('md');},1200/(S.spd||1));
+  let safe;
   await new Promise(res=>{
     const fin=()=>{clearTimeout(boom);clearTimeout(safe);box.classList.add('gone');setTimeout(()=>{box.remove();res();},350);};
     v.onended=fin;box.onclick=fin;
-    const safe=setTimeout(fin,((v.duration||4.1)*1000)/(S.spd||1)+1500);
+    safe=setTimeout(fin,((v.duration||4.1)*1000)/(S.spd||1)+1500);
   });
   return true;
 }
+
 async function vuontaFx(u,s,o,foes,tg){
   const f=$('.field');if(!f)return false;
   const src=await loadVid('vuonta');if(!src)return false;
