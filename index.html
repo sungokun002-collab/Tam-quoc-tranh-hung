@@ -252,6 +252,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   .gcl-vid.gone{opacity:0}
   .gcl-vid video{width:100%;height:100%;object-fit:cover;-webkit-mask-image:radial-gradient(closest-side,#000 65%,transparent 95%);mask-image:radial-gradient(closest-side,#000 65%,transparent 95%)}
   .gcl-skip{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);color:#fff9;background:#0008;border:1px solid #fff3;border-radius:20px;padding:4px 12px;font-size:12px;pointer-events:none;white-space:nowrap}
+.trlieu-vid{position:absolute;left:50%;top:50%;width:150px;height:150px;max-width:60%;max-height:60%;transform:translate(-50%,-50%);z-index:50;display:flex;align-items:center;justify-content:center;transition:opacity .35s;mix-blend-mode:screen}
+.trlieu-vid.gone{opacity:0}
+.trlieu-vid video{width:100%;height:100%;object-fit:cover;-webkit-mask-image:radial-gradient(closest-side,#000 65%,transparent 95%);mask-image:radial-gradient(closest-side,#000 65%,transparent 95%)}
+.trlieu-skip{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);color:#fff9;background:#0008;border:1px solid #fff3;border-radius:20px;padding:4px 12px;font-size:12px;pointer-events:none;white-space:nowrap}
   @keyframes xbSpiral{0%{opacity:0;transform:rotate(var(--a)) translate(120px) scale(1)}25%{opacity:1}100%{opacity:1;transform:rotate(calc(var(--a) + 320deg)) translate(16px) scale(.35)}}
   @keyframes xbCircleIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
   @keyframes xbSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
@@ -2117,7 +2121,7 @@ async function quanvuFx(u,s,o,foes,tg){
   box.appendChild(v);box.appendChild(hint);f.appendChild(box);
   try{await v.play()}catch(e){box.remove();return false}
   sfx('zap');
-  const boom=setTimeout(()=>{sfx('big');shakeField('md');},3000/(S.spd||1));
+  const boom=setTimeout(()=>{sfx('big');shakeField('md');},5000/(S.spd||1));
   await new Promise(res=>{
     const fin=()=>{clearTimeout(boom);clearTimeout(safe);box.classList.add('gone');setTimeout(()=>{box.remove();res();},350);};
     v.onended=fin;box.onclick=fin;
@@ -2125,7 +2129,7 @@ async function quanvuFx(u,s,o,foes,tg){
   });
   return true;
 }
-const VID={chudu:null,quanvu:null,gcl:null,simay:null,trinhpho:null,dienvi:null,vuonta:null,trphi:null};
+const VID={chudu:null,quanvu:null,gcl:null,simay:null,trinhpho:null,dienvi:null,vuonta:null,trphi:null,trlieu:null};
 const VIDP={};
 function loadVid(key){
   if(VID[key])return Promise.resolve(VID[key]);
@@ -2169,7 +2173,7 @@ function fbInit(){
  .catch(()=>{});
 }
 fbInit();
-['chudu','quanvu','gcl','simay','trinhpho','dienvi','vuonta','trphi'].forEach(k=>loadVid(k));
+['chudu','quanvu','gcl','simay','trinhpho','dienvi','vuonta','trphi','trlieu'].forEach(k=>loadVid(k));
 async function simayFx(u,s,o,foes,tg){
   const f=$('.field');if(!f||!u||!u.el)return false;
   const src=await loadVid('simay');if(!src)return false;
@@ -2303,6 +2307,26 @@ async function trphiFx(u,s,o,foes,tg){
   return true;
 }
 
+async function trlieuFx(u,s,o,foes,tg){
+  const f=$('.field');if(!f)return false;
+  const src=await loadVid('trlieu');if(!src)return false;
+  const box=document.createElement('div');box.className='trlieu-vid';
+  const v=document.createElement('video');
+  v.src=src;v.muted=true;v.playsInline=true;v.preload='auto';v.loop=false;v.playbackRate=S.spd||1;
+  const hint=document.createElement('div');hint.className='trlieu-skip';hint.textContent='Chạm để bỏ qua ✕';
+  box.appendChild(v);box.appendChild(hint);f.appendChild(box);
+  try{await v.play()}catch(e){box.remove();return false}
+  sfx('zap');
+  const boom=setTimeout(()=>{sfx('big');shakeField('md');},3500/(S.spd||1));
+  let safe;
+  await new Promise(res=>{
+    const fin=()=>{clearTimeout(boom);clearTimeout(safe);box.classList.add('gone');setTimeout(()=>{box.remove();res();},350);};
+    v.onended=fin;box.onclick=fin;
+    safe=setTimeout(fin,((v.duration||5.8)*1000)/(S.spd||1)+1500);
+  });
+  return true;
+}
+
 async function gclFx(u,s,o,foes,tg){
   const f=$('.field');if(!f)return false;
   const src=await loadVid('gcl');if(!src)return false;
@@ -2313,7 +2337,7 @@ async function gclFx(u,s,o,foes,tg){
   box.appendChild(v);box.appendChild(hint);f.appendChild(box);
   try{await v.play()}catch(e){box.remove();return false}
   sfx('wind');
-  const boom=setTimeout(()=>{sfx('big');shakeField('md');},2000/(S.spd||1));
+  const boom=setTimeout(()=>{sfx('big');shakeField('md');},1000/(S.spd||1));
   await new Promise(res=>{
     const fin=()=>{clearTimeout(boom);clearTimeout(safe);box.classList.add('gone');setTimeout(()=>{box.remove();res();},350);};
     v.onended=fin;box.onclick=fin;
@@ -2512,7 +2536,7 @@ async function skillFx(u,s,o,foes,tg){const k=skillKind(u),allies=s.field.filter
   const ch=document.createElement('span');ch.className='charge';ch.style.setProperty('--c','var(--'+u.c.f+')');u.el.appendChild(ch);setTimeout(()=>ch.remove(),550);burstAtEl(u.el,em.c,6,-30)}
  {const rg=document.createElement('div');rg.className='fxring';rg.style.setProperty('--c','var(--'+u.c.f+')');u.el.appendChild(rg);setTimeout(()=>rg.remove(),1700)}
  await sleep(500);
- if(u.c.sp=='chudu'&&SET.fx!='low'){await xichbichFx(u,s,o,foes);u.el.classList.remove('cast');return} if(u.c.sp=='quanvu'&&SET.fx!='low'){if(await quanvuFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}} if(u.c.sp=='gcl'&&SET.fx!='low'){if(await gclFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}
+ if(u.c.sp=='chudu'&&SET.fx!='low'){await xichbichFx(u,s,o,foes);u.el.classList.remove('cast');return} if(u.c.sp=='quanvu'&&SET.fx!='low'){if(await quanvuFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}} if(u.c.sp=='gcl'&&SET.fx!='low'){if(await gclFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}  if(u.c.sp=='trlieu'&&SET.fx!='low'){if(await trlieuFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}
  if(u.c.sp=='simay'&&SET.fx!='low'){if(await simayFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}
  if(u.c.sp=='trinhpho'&&SET.fx!='low'){if(await trinhphoFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}
  if(u.c.sp=='dienvi'&&SET.fx!='low'){if(await dienviFx(u,s,o,foes,tg)){u.el.classList.remove('cast');return}}
