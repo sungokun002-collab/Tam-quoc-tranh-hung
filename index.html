@@ -2565,11 +2565,7 @@ async function pxFx(u,s,list,em){
  const ox=meta.origin?meta.origin[0]:W2/2,oy=meta.origin?meta.origin[1]:H2;
  const fl=s===S.en;
  const jobs=[];
- for(const t of tgts){
-  const rb=t.el.getBoundingClientRect();
-  const side=Math.max(rb.width||64,rb.height||88)*1.3;
-  const ht=Math.round(side*H2/W2);
-  const cx=rb.left-fr.left+rb.width/2,cy=rb.top-fr.top+rb.height/2;
+ const mkBox=(cx,cy,side,ht)=>{
   const box=document.createElement('div');box.className='px-vid';
   box.style.left=Math.max(0,Math.min(cx-side/2,fr.width-side))+'px';
   box.style.top=Math.max(0,Math.min(cy-ht/2,fr.height-ht))+'px';
@@ -2580,6 +2576,23 @@ async function pxFx(u,s,list,em){
   const frame=PX.createFrame(W2,H2);
   const inst=PX.createFx(mod,{x:ox,y:oy,flip:fl});
   jobs.push({box:box,ctx:ctx,img:img,frame:frame,inst:inst});
+ };
+ if(tgts.length>=5){
+  let cx=0,cy=0;
+  for(const t of tgts){const rb=t.el.getBoundingClientRect();cx+=rb.left-fr.left+rb.width/2;cy+=rb.top-fr.top+rb.height/2;}
+  cx/=tgts.length;cy/=tgts.length;
+  let side=150,ht=Math.round(side*H2/W2);
+  if(ht>240){ht=240;side=Math.round(ht*W2/H2);}
+  mkBox(cx,cy,side,ht);
+ }else{
+  for(const t of tgts){
+   const rb=t.el.getBoundingClientRect();
+   let side=(rb.width||64)*1.3;
+   let ht=Math.round(side*H2/W2);
+   const maxH=(rb.height||88)*2;
+   if(ht>maxH){ht=maxH;side=Math.round(ht*W2/H2);}
+   mkBox(rb.left-fr.left+rb.width/2,rb.top-fr.top+rb.height/2,side,ht);
+  }
  }
  const frames=Math.max(1,Math.round(((meta.duration||1)*30)/(S.spd||1)));
  await new Promise(res=>{
